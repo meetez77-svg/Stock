@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
+<meta name="theme-color" content="#060b18"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="StockIN"/>
+<meta name="description" content="Real-time NSE/BSE Indian Stock Tracker with Price Alerts"/>
+<title>StockIN – Indian Market Tracker</title>
+<link rel="manifest" href="manifest.json"/>
+<link rel="icon" href="icon-192.png"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#060b18;
+  --surface:#0d1624;
+  --card:#111e30;
+  --border:#1a2d44;
+  --text:#e8edf5;
+  --muted:#4a6280;
+  --accent:#00e676;
+  --accent-dim:rgba(0,230,118,0.12);
+  --red:#ff3d5a;
+  --red-dim:rgba(255,61,90,0.12);
+  --gold:#ffb830;
+  --font-head:'Syne',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bot:env(safe-area-inset-bottom,0px);
+}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:var(--font-mono);overscroll-behavior:none}
+
+/* ── Scrollable shell ── */
+#app{height:100%;display:flex;flex-direction:column;overflow:hidden}
+#header{padding:calc(var(--safe-top) + 14px) 18px 0;flex-shrink:0;background:var(--bg)}
+#main{flex:1;overflow-y:auto;padding:0 18px;scroll-behavior:smooth;-webkit-overflow-scrolling:touch}
+#main::-webkit-scrollbar{display:none}
+#footer{padding:10px 18px calc(var(--safe-bot) + 12px);flex-shrink:0;background:var(--bg);border-top:1px solid var(--border)}
+
+/* ── Header ── */
+.hdr-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+.hdr-brand{display:flex;flex-direction:column}
+.hdr-label{font-size:10px;letter-spacing:3px;color:var(--muted);margin-bottom:2px}
+.hdr-title{font-family:var(--font-head);font-size:26px;font-weight:800;color:var(--text)}
+.hdr-title span{color:var(--accent)}
+.hdr-actions{display:flex;gap:8px;margin-top:4px}
+.icon-btn{background:var(--card);border:1px solid var(--border);border-radius:10px;width:38px;height:38px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);font-size:16px;transition:all .2s;position:relative}
+.icon-btn:active{transform:scale(0.92)}
+.icon-btn.active{color:var(--accent);border-color:rgba(0,230,118,0.35)}
+.badge{position:absolute;top:5px;right:5px;width:8px;height:8px;background:var(--red);border-radius:50%;display:block}
+
+/* ── Nifty/Sensex ticker ── */
+.index-strip{display:flex;gap:10px;margin-bottom:14px;overflow-x:auto;padding-bottom:4px}
+.index-strip::-webkit-scrollbar{display:none}
+.idx-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px 14px;flex-shrink:0;min-width:130px}
+.idx-name{font-size:10px;color:var(--muted);letter-spacing:1px;margin-bottom:3px}
+.idx-val{font-family:var(--font-head);font-size:17px;font-weight:700}
+.idx-chg{font-size:11px;margin-top:1px}
+
+/* ── Tabs ── */
+.tabs{display:flex;background:var(--card);border-radius:10px;padding:3px;margin-bottom:12px}
+.tab{flex:1;text-align:center;padding:8px 0;border-radius:8px;font-size:11px;letter-spacing:1px;cursor:pointer;transition:all .2s;border:none;background:none;color:var(--muted);font-family:var(--font-mono)}
+.tab.on{background:var(--accent);color:#060b18;font-weight:700}
+
+/* ── Sort bar ── */
+.sortbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.sort-label{font-size:10px;color:var(--muted);letter-spacing:1px}
+.sort-sel{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:6px 10px;color:var(--text);font-family:var(--font-mono);font-size:11px;outline:none;cursor:pointer}
+
+/* ── Stock cards ── */
+.stock-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;gap:12px;cursor:pointer;transition:border-color .2s,transform .15s;position:relative;overflow:hidden}
+.stock-card:active{transform:scale(0.985)}
+.stock-card.up{border-color:rgba(0,230,118,0.2)}
+.stock-card.down{border-color:rgba(255,61,90,0.2)}
+.stock-card::before{content:'';position:absolute;inset:0;opacity:0.03;pointer-events:none}
+.stock-card.up::before{background:var(--accent)}
+.stock-card.down::before{background:var(--red)}
+.sc-left{flex:1;min-width:0}
+.sc-sym{font-family:var(--font-head);font-size:16px;font-weight:700;letter-spacing:.5px;display:flex;align-items:center;gap:6px}
+.sc-badge{font-size:9px;padding:2px 7px;border-radius:5px;font-family:var(--font-mono);letter-spacing:1px}
+.tag-nse{background:rgba(0,120,255,0.15);color:#4a9eff}
+.tag-bse{background:rgba(255,120,0,0.15);color:#ff8f40}
+.tag-etf{background:rgba(180,0,255,0.15);color:#c87aff}
+.tag-alert{font-size:12px}
+.sc-name{font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+.sc-mid{display:flex;align-items:center}
+.sc-right{text-align:right;min-width:80px}
+.sc-price{font-family:var(--font-head);font-size:16px;font-weight:700}
+.sc-chg{font-size:11px;font-weight:600;margin-top:2px}
+.up-color{color:var(--accent)}
+.down-color{color:var(--red)}
+.sc-del{background:none;border:none;cursor:pointer;padding:6px;color:var(--muted);font-size:14px;opacity:.5;margin-left:4px}
+.sc-del:active{opacity:1;color:var(--red)}
+
+/* ── Sparkline ── */
+.spark{overflow:visible}
+
+/* ── Skeleton ── */
+.skel{background:linear-gradient(90deg,var(--card) 0%,var(--border) 50%,var(--card) 100%);background-size:200% 100%;animation:shimmer 1.4s infinite;border-radius:8px}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+/* ── Loading bar ── */
+#loadbar{height:2px;background:var(--accent);width:0;transition:width .4s;position:fixed;top:0;left:0;right:0;z-index:999;opacity:0}
+#loadbar.active{opacity:1}
+
+/* ── FAB ── */
+#fab{background:var(--accent);color:#060b18;border:none;border-radius:14px;padding:14px 0;font-family:var(--font-head);font-size:15px;font-weight:700;cursor:pointer;flex:1;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .15s,opacity .2s}
+#fab:active{transform:scale(0.96)}
+#fab-alert{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 18px;font-size:18px;cursor:pointer;position:relative;transition:transform .15s}
+#fab-alert:active{transform:scale(0.93)}
+
+/* ── Modals ── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:500;display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .25s}
+.overlay.open{opacity:1;pointer-events:all}
+.sheet{background:var(--surface);border-radius:22px 22px 0 0;width:100%;padding:20px 20px calc(var(--safe-bot) + 20px);max-height:88vh;overflow-y:auto;transform:translateY(100%);transition:transform .3s cubic-bezier(.32,1,.42,1)}
+.sheet::-webkit-scrollbar{display:none}
+.overlay.open .sheet{transform:translateY(0)}
+.sheet-handle{width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 18px}
+.sheet-title{font-family:var(--font-head);font-size:19px;font-weight:700;margin-bottom:16px}
+.sheet-close{float:right;background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;line-height:1;margin-top:-2px}
+
+/* ── Detail ── */
+.det-head{display:flex;flex-direction:column;gap:4px;margin-bottom:18px}
+.det-sym{font-family:var(--font-head);font-size:22px;font-weight:800}
+.det-name{font-size:13px;color:var(--muted)}
+.det-price{font-family:var(--font-head);font-size:36px;font-weight:800;line-height:1.1}
+.det-chg{font-size:16px;font-weight:600;margin-top:4px}
+.chart-box{background:var(--card);border-radius:12px;padding:14px;margin-bottom:14px}
+.chart-label{font-size:10px;color:var(--muted);letter-spacing:1px;margin-bottom:10px}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.stat-cell{background:var(--card);border-radius:10px;padding:12px 14px}
+.stat-label{font-size:10px;color:var(--muted);letter-spacing:.5px;margin-bottom:4px}
+.stat-val{font-family:var(--font-head);font-size:15px;font-weight:600}
+
+/* ── Alert form ── */
+.form-label{font-size:10px;color:var(--muted);letter-spacing:1px;margin-bottom:6px}
+.form-select,.form-input{width:100%;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 14px;color:var(--text);font-family:var(--font-mono);font-size:13px;outline:none;margin-bottom:10px;-webkit-appearance:none}
+.form-input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
+.form-row{display:flex;gap:8px;align-items:center}
+.form-row .form-input{margin-bottom:0;flex:1}
+.form-unit{color:var(--muted);font-size:13px;white-space:nowrap}
+.btn-primary{width:100%;background:var(--accent);color:#060b18;border:none;border-radius:12px;padding:14px 0;font-family:var(--font-head);font-size:15px;font-weight:700;cursor:pointer;margin-top:10px;transition:transform .15s}
+.btn-primary:active{transform:scale(0.97)}
+.alert-item{display:flex;justify-content:space-between;align-items:center;background:var(--card);border-radius:10px;padding:12px 14px;margin-bottom:8px}
+.alert-info{display:flex;flex-direction:column;gap:3px}
+.alert-sym{font-family:var(--font-head);font-size:15px;font-weight:700}
+.alert-desc{font-size:11px;color:var(--muted)}
+.alert-del{background:rgba(255,61,90,.12);border:none;border-radius:8px;padding:8px 10px;cursor:pointer;font-size:14px}
+
+/* ── Add modal ── */
+.sym-grid{display:flex;flex-wrap:wrap;gap:8px}
+.sym-chip{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 16px;cursor:pointer;font-size:13px;transition:all .15s;font-family:var(--font-mono)}
+.sym-chip:active{transform:scale(0.93)}
+.sym-chip.added{background:var(--accent-dim);border-color:rgba(0,230,118,.3);color:var(--accent)}
+.search-input{width:100%;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 14px;color:var(--text);font-family:var(--font-mono);font-size:13px;outline:none;margin-bottom:12px}
+
+/* ── Settings ── */
+.setting-row{display:flex;justify-content:space-between;align-items:center;background:var(--card);border-radius:10px;padding:14px 16px;margin-bottom:8px}
+.setting-info .s-title{font-size:14px;font-family:var(--font-head);font-weight:600}
+.setting-info .s-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.toggle{width:46px;height:26px;border-radius:13px;background:var(--border);cursor:pointer;position:relative;transition:background .2s;border:none}
+.toggle.on{background:var(--accent)}
+.toggle::after{content:'';position:absolute;width:20px;height:20px;background:#fff;border-radius:50%;top:3px;left:3px;transition:left .2s}
+.toggle.on::after{left:23px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg-btn{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px 14px;font-family:var(--font-mono);font-size:11px;color:var(--muted);cursor:pointer;transition:all .15s}
+.seg-btn.on{background:var(--accent);color:#060b18;border-color:var(--accent);font-weight:600}
+
+/* ── Toast ── */
+#toasts{position:fixed;top:calc(var(--safe-top) + 12px);left:12px;right:12px;z-index:999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{display:flex;justify-content:space-between;align-items:center;border-radius:14px;padding:13px 16px;font-size:13px;font-weight:600;pointer-events:all;animation:toastIn .3s ease;box-shadow:0 6px 30px rgba(0,0,0,.5)}
+.toast.alert-t{background:#ff3d5a;color:#fff}
+.toast.info-t{background:var(--accent);color:#060b18}
+.toast-x{background:none;border:none;cursor:pointer;font-size:18px;color:inherit;margin-left:12px;line-height:1}
+@keyframes toastIn{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── Market status ── */
+.mkt-status{display:inline-flex;align-items:center;gap:5px;font-size:10px;color:var(--muted);margin-bottom:12px}
+.mkt-dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.mkt-dot.open{background:var(--accent);animation:blink 1.5s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* ── Error ── */
+.err-msg{color:var(--red);font-size:11px;text-align:center;padding:8px;background:var(--red-dim);border-radius:8px;margin-bottom:8px}
+
+/* ── Empty ── */
+.empty{text-align:center;padding:48px 0;color:var(--muted)}
+.empty-icon{font-size:40px;margin-bottom:12px}
+.empty-text{font-family:var(--font-head);font-size:16px}
+.empty-sub{font-size:12px;margin-top:6px}
+
+/* ── Update prompt ── */
+#update-bar{position:fixed;bottom:80px;left:16px;right:16px;background:var(--gold);color:#060b18;border-radius:12px;padding:12px 16px;display:none;align-items:center;justify-content:space-between;z-index:600;font-weight:700;font-size:13px}
+
+@media(prefers-color-scheme:light){
+  :root{--bg:#f0f4f8;--surface:#fff;--card:#f8fafb;--border:#dde3ec;--text:#0f1923;--muted:#7a8fa6}
+}
+</style>
+</head>
+<body>
+<div id="loadbar"></div>
+<div id="toasts"></div>
+
+<!-- ── APP SHELL ── -->
+<div id="app">
+  <div id="header">
+    <div class="hdr-top">
+      <div class="hdr-brand">
+        <div class="hdr-label">INDIAN MARKET</div>
+        <div class="hdr-title">Stock<span>IN</span></div>
+      </div>
+      <div class="hdr-actions">
+        <button class="icon-btn" id="btn-refresh" title="Refresh">⟳</button>
+        <button class="icon-btn" id="btn-alerts" title="Alerts">🔔<span class="badge" id="alert-badge" style="display:none"></span></button>
+        <button class="icon-btn" id="btn-settings" title="Settings">⚙</button>
+      </div>
+    </div>
+
+    <!-- Market indices strip -->
+    <div class="index-strip" id="index-strip">
+      <div class="idx-card"><div class="idx-name">NIFTY 50</div><div class="idx-val" id="idx-nifty">—</div><div class="idx-chg" id="idx-nifty-c">—</div></div>
+      <div class="idx-card"><div class="idx-name">SENSEX</div><div class="idx-val" id="idx-sensex">—</div><div class="idx-chg" id="idx-sensex-c">—</div></div>
+      <div class="idx-card"><div class="idx-name">BANK NIFTY</div><div class="idx-val" id="idx-bank">—</div><div class="idx-chg" id="idx-bank-c">—</div></div>
+      <div class="idx-card"><div class="idx-name">NIFTY IT</div><div class="idx-val" id="idx-it">—</div><div class="idx-chg" id="idx-it-c">—</div></div>
+    </div>
+
+    <div class="mkt-status"><span class="mkt-dot" id="mkt-dot"></span><span id="mkt-text">Checking market…</span></div>
+
+    <div class="tabs">
+      <button class="tab on" data-tab="all">ALL</button>
+      <button class="tab" data-tab="stocks">STOCKS</button>
+      <button class="tab" data-tab="etf">ETFs</button>
+      <button class="tab" data-tab="gainers">📈 TOP</button>
+    </div>
+
+    <div class="sortbar">
+      <span class="sort-label">WATCHLIST · <span id="sym-count">0</span> symbols</span>
+      <select class="sort-sel" id="sort-sel">
+        <option value="alpha">A–Z</option>
+        <option value="movers">Biggest Movers</option>
+        <option value="price_desc">Highest Price</option>
+        <option value="gainers">Gainers First</option>
+        <option value="losers">Losers First</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="error-area"></div>
+    <div id="list"></div>
+  </div>
+
+  <div id="footer">
+    <div style="display:flex;gap:10px">
+      <button id="fab">＋ Add Symbol</button>
+      <button id="fab-alert">🔔<span id="fab-badge" style="display:none;position:absolute;top:6px;right:6px;background:var(--red);color:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;line-height:16px;text-align:center;font-family:var(--font-mono)"></span></button>
+    </div>
+  </div>
+</div>
+
+<!-- ── ADD SYMBOL MODAL ── -->
+<div class="overlay" id="modal-add">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <button class="sheet-close" id="close-add">✕</button>
+    <div class="sheet-title">Add Symbol</div>
+    <input class="search-input" id="sym-search" placeholder="Search symbol e.g. TCS, INFY…" autocomplete="off" spellcheck="false"/>
+    <div class="sym-grid" id="sym-grid"></div>
+    <div style="margin-top:16px;font-size:11px;color:var(--muted)">Custom: type NSE symbol and tap Add. Append .BO for BSE e.g. RELIANCE.BO</div>
+    <div id="custom-area" style="margin-top:10px;display:none">
+      <button class="btn-primary" id="btn-custom-add">Add Custom Symbol</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── ALERTS MODAL ── -->
+<div class="overlay" id="modal-alerts">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <button class="sheet-close" id="close-alerts">✕</button>
+    <div class="sheet-title">Price Alerts</div>
+    <div style="background:var(--card);border-radius:12px;padding:14px;margin-bottom:16px">
+      <div class="form-label">SYMBOL</div>
+      <select class="form-select" id="al-sym"></select>
+      <div class="form-label">DIRECTION</div>
+      <select class="form-select" id="al-dir">
+        <option value="either">Either Direction (± %)</option>
+        <option value="up">Moves UP ↑</option>
+        <option value="down">Moves DOWN ↓</option>
+      </select>
+      <div class="form-label">THRESHOLD (%)</div>
+      <div class="form-row">
+        <input class="form-input" type="number" id="al-thresh" min="0.1" step="0.1" value="1.5" placeholder="e.g. 2"/>
+        <span class="form-unit">% from open</span>
+      </div>
+      <button class="btn-primary" id="btn-add-alert">+ Set Alert</button>
+    </div>
+    <div id="alert-list"></div>
+  </div>
+</div>
+
+<!-- ── SETTINGS MODAL ── -->
+<div class="overlay" id="modal-settings">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <button class="sheet-close" id="close-settings">✕</button>
+    <div class="sheet-title">Settings</div>
+
+    <div class="setting-row">
+      <div class="setting-info"><div class="s-title">In-App Notifications</div><div class="s-sub">Alert toasts inside the app</div></div>
+      <button class="toggle on" id="tog-notify" data-key="notify"></button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-info"><div class="s-title">Push Notifications</div><div class="s-sub">System alerts (requires permission)</div></div>
+      <button class="toggle" id="tog-push" data-key="push"></button>
+    </div>
+
+    <div class="setting-row" style="flex-direction:column;align-items:flex-start;gap:10px">
+      <div class="setting-info"><div class="s-title">Refresh Interval</div></div>
+      <div class="seg" id="seg-refresh">
+        <button class="seg-btn" data-val="10000">10s</button>
+        <button class="seg-btn on" data-val="30000">30s</button>
+        <button class="seg-btn" data-val="60000">1 min</button>
+        <button class="seg-btn" data-val="300000">5 min</button>
+      </div>
+    </div>
+
+    <div class="setting-row" style="flex-direction:column;align-items:flex-start;gap:10px">
+      <div class="setting-info"><div class="s-title">Exchange Default</div></div>
+      <div class="seg" id="seg-exchange">
+        <button class="seg-btn on" data-val="NSE">NSE</button>
+        <button class="seg-btn" data-val="BSE">BSE</button>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-info"><div class="s-title">Currency</div><div class="s-sub">Display prices in</div></div>
+      <span style="font-family:var(--font-head);font-weight:700;color:var(--accent)">₹ INR</span>
+    </div>
+
+    <button class="btn-primary" style="background:var(--red-dim);color:var(--red);margin-top:8px" id="btn-clear-all">Clear Watchlist</button>
+
+    <div style="text-align:center;margin-top:16px;font-size:11px;color:var(--muted)">
+      StockIN v1.0 · Data via Yahoo Finance<br/>For educational purposes only. Not financial advice.
+    </div>
+  </div>
+</div>
+
+<!-- ── DETAIL MODAL ── -->
+<div class="overlay" id="modal-detail">
+  <div class="sheet" id="detail-sheet"></div>
+</div>
+
+<div id="update-bar">
+  <span>🎉 Update available!</span>
+  <button onclick="location.reload()" style="background:#060b18;color:var(--gold);border:none;border-radius:8px;padding:6px 14px;font-weight:700;cursor:pointer">Refresh</button>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════════
+//  CONSTANTS & STATE
+// ════════════════════════════════════════════════════════════════
+const PROXY = 'https://query1.finance.yahoo.com/v8/finance/chart/';
+const PROXY2 = 'https://query2.finance.yahoo.com/v8/finance/chart/';
+const QUOTE_URL = 'https://query1.finance.yahoo.com/v7/finance/quote?symbols=';
+
+// CORS-friendly proxy
+const corsProxy = sym => `https://api.allorigins.win/raw?url=${encodeURIComponent(QUOTE_URL + sym)}`;
+const chartProxy = sym => `https://api.allorigins.win/raw?url=${encodeURIComponent(PROXY + sym + '?interval=1d&range=1mo')}`;
+
+const DEFAULT_WATCHLIST = [
+  {sym:'RELIANCE.NS', name:'Reliance Industries', type:'stock', exchange:'NSE'},
+  {sym:'TCS.NS',      name:'Tata Consultancy',    type:'stock', exchange:'NSE'},
+  {sym:'HDFCBANK.NS', name:'HDFC Bank',            type:'stock', exchange:'NSE'},
+  {sym:'INFY.NS',     name:'Infosys',              type:'stock', exchange:'NSE'},
+  {sym:'ICICIBANK.NS',name:'ICICI Bank',           type:'stock', exchange:'NSE'},
+  {sym:'WIPRO.NS',    name:'Wipro Ltd',            type:'stock', exchange:'NSE'},
+  {sym:'TATAMOTORS.NS',name:'Tata Motors',         type:'stock', exchange:'NSE'},
+  {sym:'ADANIENT.NS', name:'Adani Enterprises',    type:'stock', exchange:'NSE'},
+  {sym:'NIFTYBEES.NS',name:'Nippon Nifty ETF',     type:'etf',   exchange:'NSE'},
+  {sym:'BANKBEES.NS', name:'Nippon Bank ETF',      type:'etf',   exchange:'NSE'},
+];
+
+const QUICK_SYMBOLS = [
+  {sym:'BAJFINANCE.NS', name:'Bajaj Finance', type:'stock'},
+  {sym:'LTIM.NS',       name:'LTIMindtree',   type:'stock'},
+  {sym:'HINDUNILVR.NS', name:'HUL',           type:'stock'},
+  {sym:'SBIN.NS',       name:'State Bank',    type:'stock'},
+  {sym:'AXISBANK.NS',   name:'Axis Bank',     type:'stock'},
+  {sym:'KOTAKBANK.NS',  name:'Kotak Bank',    type:'stock'},
+  {sym:'SUNPHARMA.NS',  name:'Sun Pharma',    type:'stock'},
+  {sym:'MARUTI.NS',     name:'Maruti Suzuki', type:'stock'},
+  {sym:'TITAN.NS',      name:'Titan Co',      type:'stock'},
+  {sym:'NESTLEIND.NS',  name:'Nestle India',  type:'stock'},
+  {sym:'ASIANPAINT.NS', name:'Asian Paints',  type:'stock'},
+  {sym:'DRREDDY.NS',    name:'Dr. Reddy\'s',  type:'stock'},
+  {sym:'ONGC.NS',       name:'ONGC',          type:'stock'},
+  {sym:'POWERGRID.NS',  name:'Power Grid',    type:'stock'},
+  {sym:'GOLDBEES.NS',   name:'Nippon Gold ETF',type:'etf'},
+  {sym:'ITBEES.NS',     name:'Nippon IT ETF', type:'etf'},
+  {sym:'CPSEETF.NS',    name:'CPSE ETF',      type:'etf'},
+  {sym:'JUNIORBEES.NS', name:'Junior BeES',   type:'etf'},
+];
+
+const INDEX_SYMS = [
+  {sym:'^NSEI',  elVal:'idx-nifty',  elChg:'idx-nifty-c',  label:'NIFTY 50'},
+  {sym:'^BSESN', elVal:'idx-sensex', elChg:'idx-sensex-c', label:'SENSEX'},
+  {sym:'^NSEBANK',elVal:'idx-bank',  elChg:'idx-bank-c',   label:'BANK NIFTY'},
+  {sym:'0P0001G1RG.BO',elVal:'idx-it', elChg:'idx-it-c',   label:'NIFTY IT'},
+];
+
+let STATE = {
+  watchlist: [],   // [{sym, name, type, exchange}]
+  prices: {},      // sym -> {price, change, pct, open, high, low, vol, mktcap, pe, sector, prev}
+  history: {},     // sym -> [prices]
+  alerts: [],      // [{id, sym, dir, thresh, enabled}]
+  settings: {notify:true, push:false, refresh:30000, exchange:'NSE'},
+  tab: 'all',
+  sort: 'alpha',
+  prevPrices: {},
+  lastFetch: null,
+};
+
+// ════════════════════════════════════════════════════════════════
+//  PERSISTENCE
+// ════════════════════════════════════════════════════════════════
+function save() {
+  try {
+    localStorage.setItem('stockin_watchlist', JSON.stringify(STATE.watchlist));
+    localStorage.setItem('stockin_alerts', JSON.stringify(STATE.alerts));
+    localStorage.setItem('stockin_settings', JSON.stringify(STATE.settings));
+    localStorage.setItem('stockin_sort', STATE.sort);
+    localStorage.setItem('stockin_tab', STATE.tab);
+  } catch(e){}
+}
+
+function load() {
+  try {
+    const wl = JSON.parse(localStorage.getItem('stockin_watchlist'));
+    STATE.watchlist = wl && wl.length ? wl : [...DEFAULT_WATCHLIST];
+    STATE.alerts = JSON.parse(localStorage.getItem('stockin_alerts')) || [];
+    const s = JSON.parse(localStorage.getItem('stockin_settings'));
+    if (s) STATE.settings = {...STATE.settings, ...s};
+    STATE.sort = localStorage.getItem('stockin_sort') || 'alpha';
+    STATE.tab  = localStorage.getItem('stockin_tab') || 'all';
+  } catch(e) {
+    STATE.watchlist = [...DEFAULT_WATCHLIST];
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════════════════════════════
+const fmt = (n,d=2) => typeof n==='number' ? n.toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d}) : '—';
+const fmtPct = n => typeof n==='number' ? (n>=0?'+':'')+fmt(n)+'%' : '—';
+const fmtVol = n => !n ? '—' : n>=1e7 ? fmt(n/1e7,2)+'Cr' : n>=1e5 ? fmt(n/1e5,2)+'L' : n.toLocaleString('en-IN');
+const fmtCap = n => !n ? '—' : n>=1e12 ? '₹'+fmt(n/1e12,2)+'L Cr' : n>=1e9 ? '₹'+fmt(n/1e9,2)+' Cr' : '₹'+fmt(n);
+
+function isMarketOpen() {
+  const now = new Date();
+  const ist = new Date(now.toLocaleString('en-US',{timeZone:'Asia/Kolkata'}));
+  const day = ist.getDay();
+  const h = ist.getHours(), m = ist.getMinutes(), tot = h*60+m;
+  return day>=1 && day<=5 && tot>=555 && tot<=930; // 9:15 to 15:30 IST
+}
+
+function showLoadBar(on) {
+  const lb = document.getElementById('loadbar');
+  if(on){lb.style.width='70%';lb.classList.add('active')}
+  else{lb.style.width='100%';setTimeout(()=>{lb.classList.remove('active');lb.style.width='0'},400)}
+}
+
+// ════════════════════════════════════════════════════════════════
+//  DATA FETCHING
+// ════════════════════════════════════════════════════════════════
+async function fetchQuotes(symbols) {
+  if (!symbols.length) return {};
+  const batch = symbols.join(',');
+  const url = corsProxy(batch);
+  try {
+    const res = await fetch(url, {signal: AbortSignal.timeout(15000)});
+    if (!res.ok) throw new Error('HTTP '+res.status);
+    const data = await res.json();
+    const result = {};
+    const quotes = data?.quoteResponse?.result || [];
+    quotes.forEach(q => {
+      const sym = q.symbol;
+      result[sym] = {
+        price:    q.regularMarketPrice,
+        change:   q.regularMarketChange,
+        pct:      q.regularMarketChangePercent,
+        open:     q.regularMarketOpen,
+        high:     q.regularMarketDayHigh,
+        low:      q.regularMarketDayLow,
+        prev:     q.regularMarketPreviousClose,
+        vol:      q.regularMarketVolume,
+        mktcap:   q.marketCap,
+        pe:       q.trailingPE,
+        sector:   q.sector || q.industry || '—',
+        name:     q.longName || q.shortName || sym,
+        currency: q.currency || 'INR',
+        week52H:  q.fiftyTwoWeekHigh,
+        week52L:  q.fiftyTwoWeekLow,
+        eps:      q.epsTrailingTwelveMonths,
+        divYield: q.dividendYield,
+      };
+    });
+    return result;
+  } catch(e) {
+    console.error('fetchQuotes error:', e.message);
+    return null;
+  }
+}
+
+async function fetchHistory(sym) {
+  try {
+    const url = chartProxy(sym);
+    const res = await fetch(url, {signal: AbortSignal.timeout(12000)});
+    const data = await res.json();
+    const closes = data?.chart?.result?.[0]?.indicators?.quote?.[0]?.close || [];
+    return closes.filter(x => x != null);
+  } catch(e) {
+    return [];
+  }
+}
+
+async function fetchIndexes() {
+  const syms = INDEX_SYMS.map(i=>i.sym).join(',');
+  const url = corsProxy(syms);
+  try {
+    const res = await fetch(url, {signal: AbortSignal.timeout(12000)});
+    const data = await res.json();
+    const quotes = data?.quoteResponse?.result || [];
+    const map = {};
+    quotes.forEach(q => { map[q.symbol] = q; });
+    INDEX_SYMS.forEach(idx => {
+      const q = map[idx.sym];
+      if (!q) return;
+      const val = document.getElementById(idx.elVal);
+      const chg = document.getElementById(idx.elChg);
+      if (val) val.textContent = fmt(q.regularMarketPrice, 0);
+      if (chg) {
+        const p = q.regularMarketChangePercent;
+        chg.textContent = fmtPct(p);
+        chg.className = 'idx-chg ' + (p>=0?'up-color':'down-color');
+      }
+    });
+  } catch(e){}
+}
+
+// ════════════════════════════════════════════════════════════════
+//  REFRESH LOOP
+// ════════════════════════════════════════════════════════════════
+let refreshTimer = null;
+
+async function refresh(showLoad=true) {
+  if (showLoad) showLoadBar(true);
+  updateMarketStatus();
+
+  // Fetch indexes
+  fetchIndexes().catch(()=>{});
+
+  // Fetch all watchlist quotes
+  const syms = STATE.watchlist.map(w=>w.sym);
+  if (!syms.length) { showLoadBar(false); renderList(); return; }
+
+  const data = await fetchQuotes(syms);
+
+  if (data === null) {
+    showError('⚠ Network error – showing last known prices. Check your connection.');
+  } else {
+    clearError();
+    STATE.prevPrices = {...STATE.prices};
+    Object.entries(data).forEach(([sym, d]) => {
+      STATE.prices[sym] = d;
+      // Update name from live data if richer
+      const wl = STATE.watchlist.find(w=>w.sym===sym);
+      if (wl && d.name && d.name.length > 2) wl.name = d.name;
+    });
+    STATE.lastFetch = new Date();
+    checkAlerts();
+  }
+
+  showLoadBar(false);
+  renderList();
+  save();
+}
+
+async function loadHistories() {
+  for (const w of STATE.watchlist) {
+    if (!STATE.history[w.sym]) {
+      STATE.history[w.sym] = await fetchHistory(w.sym);
+      renderList(); // re-render as each loads
+    }
+  }
+}
+
+function startAutoRefresh() {
+  if (refreshTimer) clearInterval(refreshTimer);
+  refreshTimer = setInterval(() => refresh(false), STATE.settings.refresh);
+}
+
+// ════════════════════════════════════════════════════════════════
+//  ALERT CHECKING
+// ════════════════════════════════════════════════════════════════
+const firedAlerts = new Set();
+
+function checkAlerts() {
+  if (!STATE.settings.notify) return;
+  STATE.alerts.filter(a=>a.enabled).forEach(a => {
+    const p = STATE.prices[a.sym];
+    if (!p || typeof p.pct !== 'number') return;
+    const pct = p.pct;
+    const moved = Math.abs(pct);
+    const dir = pct > 0 ? 'up' : 'down';
+    const matches = a.dir==='either' ? moved>=a.thresh : a.dir===dir && moved>=a.thresh;
+    const key = `${a.id}_${Math.floor(Date.now()/60000)}`; // once per minute per alert
+    if (matches && !firedAlerts.has(key)) {
+      firedAlerts.add(key);
+      const msg = `${a.sym.replace('.NS','').replace('.BO','')} ${dir==='up'?'▲':'▼'} ${fmtPct(pct)} — Alert fired!`;
+      toast(msg, 'alert-t');
+      if (STATE.settings.push && 'Notification' in window && Notification.permission==='granted') {
+        new Notification('StockIN Alert 🔔', {body: msg, icon:'./icon-192.png'});
+      }
+    }
+  });
+}
+
+// ════════════════════════════════════════════════════════════════
+//  TOAST
+// ════════════════════════════════════════════════════════════════
+let toastId = 0;
+function toast(msg, cls='info-t') {
+  const id = ++toastId;
+  const el = document.createElement('div');
+  el.className = 'toast '+cls;
+  el.dataset.id = id;
+  el.innerHTML = `<span>${msg}</span><button class="toast-x">✕</button>`;
+  el.querySelector('.toast-x').onclick = () => el.remove();
+  document.getElementById('toasts').append(el);
+  setTimeout(() => el.remove(), 6000);
+}
+
+// ════════════════════════════════════════════════════════════════
+//  ERROR DISPLAY
+// ════════════════════════════════════════════════════════════════
+function showError(msg) {
+  const el = document.getElementById('error-area');
+  el.innerHTML = `<div class="err-msg">${msg}</div>`;
+}
+function clearError() {
+  document.getElementById('error-area').innerHTML = '';
+}
+
+// ════════════════════════════════════════════════════════════════
+//  MARKET STATUS
+// ════════════════════════════════════════════════════════════════
+function updateMarketStatus() {
+  const open = isMarketOpen();
+  const dot  = document.getElementById('mkt-dot');
+  const txt  = document.getElementById('mkt-text');
+  dot.className = 'mkt-dot' + (open?' open':'');
+  const now = new Date();
+  const ist = new Date(now.toLocaleString('en-US',{timeZone:'Asia/Kolkata'}));
+  txt.textContent = open
+    ? `NSE Open · ${ist.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})} IST`
+    : `Market Closed · Updated ${STATE.lastFetch ? STATE.lastFetch.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}) : '—'}`;
+}
+
+// ════════════════════════════════════════════════════════════════
+//  SPARKLINE SVG
+// ════════════════════════════════════════════════════════════════
+function sparkline(data, color, w=72, h=28) {
+  if (!data || data.length < 2) return `<svg width="${w}" height="${h}"></svg>`;
+  const mn = Math.min(...data), mx = Math.max(...data), range = mx-mn||1;
+  const pts = data.map((v,i)=>{
+    const x = (i/(data.length-1))*w;
+    const y = h - ((v-mn)/range)*h;
+    return `${x},${y}`;
+  }).join(' ');
+  // Gradient fill
+  const gId = 'g'+Math.random().toString(36).slice(2,6);
+  return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+    <defs><linearGradient id="${gId}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${color}" stop-opacity=".25"/>
+      <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+    </linearGradient></defs>
+    <polyline points="${pts} ${w},${h} 0,${h}" fill="url(#${gId})" stroke="none"/>
+    <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+// ════════════════════════════════════════════════════════════════
+//  RENDER LIST
+// ════════════════════════════════════════════════════════════════
+function getFilteredSorted() {
+  let list = [...STATE.watchlist];
+
+  // Tab filter
+  if (STATE.tab === 'stocks') list = list.filter(w => w.type === 'stock');
+  else if (STATE.tab === 'etf') list = list.filter(w => w.type === 'etf');
+  else if (STATE.tab === 'gainers') {
+    list = list.filter(w => {
+      const p = STATE.prices[w.sym];
+      return p && typeof p.pct === 'number';
+    }).sort((a,b) => (STATE.prices[b.sym]?.pct||0) - (STATE.prices[a.sym]?.pct||0)).slice(0,10);
+    return list;
+  }
+
+  // Sort
+  list.sort((a,b) => {
+    const pa = STATE.prices[a.sym], pb = STATE.prices[b.sym];
+    if (STATE.sort === 'movers') return Math.abs(pb?.pct||0) - Math.abs(pa?.pct||0);
+    if (STATE.sort === 'price_desc') return (pb?.price||0) - (pa?.price||0);
+    if (STATE.sort === 'gainers') return (pb?.pct||0) - (pa?.pct||0);
+    if (STATE.sort === 'losers') return (pa?.pct||0) - (pb?.pct||0);
+    return a.sym.localeCompare(b.sym);
+  });
+
+  return list;
+}
+
+function renderList() {
+  const list = getFilteredSorted();
+  document.getElementById('sym-count').textContent = STATE.watchlist.length;
+  const container = document.getElementById('list');
+
+  if (!list.length) {
+    container.innerHTML = `<div class="empty"><div class="empty-icon">📊</div><div class="empty-text">No symbols yet</div><div class="empty-sub">Tap ＋ Add Symbol to begin</div></div>`;
+    return;
+  }
+
+  container.innerHTML = list.map((w, i) => {
+    const p = STATE.prices[w.sym];
+    const price = p?.price;
+    const pct = p?.pct;
+    const chg = p?.change;
+    const hist = STATE.history[w.sym] || [];
+    const positive = typeof pct === 'number' ? pct >= 0 : null;
+    const color = positive === null ? 'var(--muted)' : positive ? 'var(--accent)' : 'var(--red)';
+    const cls = positive === null ? '' : positive ? 'up' : 'down';
+    const tag = w.exchange === 'BSE' ? 'tag-bse' : w.type === 'etf' ? 'tag-etf' : 'tag-nse';
+    const tagLabel = w.type === 'etf' ? 'ETF' : w.exchange || 'NSE';
+    const hasAlert = STATE.alerts.some(a => a.sym === w.sym && a.enabled);
+    const shortSym = w.sym.replace('.NS','').replace('.BO','');
+    const prevP = STATE.prevPrices[w.sym]?.price;
+    const flash = prevP && price && Math.abs(price - prevP) > 0.001 ? (price > prevP ? 'up' : 'down') : '';
+
+    return `<div class="stock-card ${cls}" data-sym="${w.sym}" data-idx="${i}" style="animation:none">
+      <div class="sc-left">
+        <div class="sc-sym">
+          ${shortSym}
+          <span class="sc-badge ${tag}">${tagLabel}</span>
+          ${hasAlert ? '<span class="tag-alert">🔔</span>' : ''}
+        </div>
+        <div class="sc-name">${w.name}</div>
+      </div>
+      <div class="sc-mid">${sparkline(hist, color)}</div>
+      <div class="sc-right">
+        <div class="sc-price" style="color:${typeof price==='number'?'var(--text)':'var(--muted)'}">${typeof price==='number' ? '₹'+fmt(price) : '…'}</div>
+        <div class="sc-chg" style="color:${color}">${typeof pct==='number' ? fmtPct(pct) : '—'}</div>
+      </div>
+      <button class="sc-del" data-sym="${w.sym}" title="Remove">✕</button>
+    </div>`;
+  }).join('');
+
+  // Events on cards
+  container.querySelectorAll('.stock-card').forEach(el => {
+    el.addEventListener('click', e => {
+      if (e.target.classList.contains('sc-del')) return;
+      openDetail(el.dataset.sym);
+    });
+  });
+  container.querySelectorAll('.sc-del').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      removeSym(btn.dataset.sym);
+    });
+  });
+}
+
+// ════════════════════════════════════════════════════════════════
+//  DETAIL PANEL
+// ════════════════════════════════════════════════════════════════
+function openDetail(sym) {
+  const wl = STATE.watchlist.find(w=>w.sym===sym);
+  const p  = STATE.prices[sym];
+  const h  = STATE.history[sym] || [];
+  const positive = p && typeof p.pct === 'number' ? p.pct >= 0 : null;
+  const color = positive === null ? '#4a6280' : positive ? '#00e676' : '#ff3d5a';
+  const shortSym = sym.replace('.NS','').replace('.BO','');
+
+  // Build large chart SVG
+  let chartSVG = '';
+  if (h.length > 1) {
+    const mn = Math.min(...h), mx = Math.max(...h), range = mx-mn||1;
+    const W = 300, H = 80;
+    const pts = h.map((v,i)=>{
+      const x = (i/(h.length-1))*W;
+      const y = H-((v-mn)/range)*(H-4);
+      return `${x},${y}`;
+    }).join(' ');
+    const gId = 'dg'+Math.random().toString(36).slice(2,8);
+    chartSVG = `<svg width="100%" viewBox="0 0 ${W} ${H}" style="overflow:visible">
+      <defs><linearGradient id="${gId}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${color}" stop-opacity=".3"/>
+        <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+      </linearGradient></defs>
+      <polyline points="${pts} ${W},${H} 0,${H}" fill="url(#${gId})"/>
+      <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round"/>
+    </svg>`;
+  } else {
+    chartSVG = '<div style="color:var(--muted);font-size:12px;text-align:center;padding:20px 0">Loading chart…</div>';
+  }
+
+  const stats = [
+    ['Open',     p?.open  ? '₹'+fmt(p.open)  : '—'],
+    ['Prev Close',p?.prev  ? '₹'+fmt(p.prev)  : '—'],
+    ['Day High',  p?.high  ? '₹'+fmt(p.high)  : '—'],
+    ['Day Low',   p?.low   ? '₹'+fmt(p.low)   : '—'],
+    ['Volume',    fmtVol(p?.vol)],
+    ['Mkt Cap',   fmtCap(p?.mktcap)],
+    ['P/E Ratio', p?.pe    ? fmt(p.pe,1) : '—'],
+    ['52W High',  p?.week52H ? '₹'+fmt(p.week52H) : '—'],
+    ['52W Low',   p?.week52L ? '₹'+fmt(p.week52L) : '—'],
+    ['EPS',       p?.eps   ? '₹'+fmt(p.eps,2) : '—'],
+    ['Div Yield', p?.divYield ? fmt(p.divYield*100,2)+'%' : '—'],
+    ['Sector',    p?.sector || '—'],
+  ];
+
+  document.getElementById('detail-sheet').innerHTML = `
+    <div class="sheet-handle"></div>
+    <button class="sheet-close" id="close-detail">✕</button>
+    <div class="det-head">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span class="det-sym">${shortSym}</span>
+        <span class="sc-badge ${wl?.type==='etf'?'tag-etf':'tag-nse'}">${wl?.type?.toUpperCase()||'STOCK'}</span>
+        <span class="sc-badge tag-nse">${wl?.exchange||'NSE'}</span>
+      </div>
+      <div class="det-name">${wl?.name || p?.name || sym}</div>
+    </div>
+    <div class="det-price" style="color:var(--text)">${p?.price ? '₹'+fmt(p.price) : '—'}</div>
+    <div class="det-chg" style="color:${color}">${typeof p?.pct==='number' ? fmtPct(p.pct)+' ('+( p.change>=0?'+':'')+fmt(p.change)+')' : '—'}</div>
+    <div class="chart-box" style="margin-top:16px">
+      <div class="chart-label">30-DAY PRICE TREND</div>
+      ${chartSVG}
+    </div>
+    <div class="stats-grid">${stats.map(([l,v])=>`<div class="stat-cell"><div class="stat-label">${l}</div><div class="stat-val">${v}</div></div>`).join('')}</div>
+    <button class="btn-primary" onclick="(function(){closeModals();setTimeout(()=>{document.getElementById('modal-alerts').classList.add('open');document.getElementById('al-sym').value='${sym}'},200)})()">🔔 Set Price Alert</button>
+  `;
+
+  document.getElementById('close-detail').onclick = () => closeModal('modal-detail');
+  document.getElementById('modal-detail').classList.add('open');
+}
+
+// ════════════════════════════════════════════════════════════════
+//  WATCHLIST MANAGEMENT
+// ════════════════════════════════════════════════════════════════
+function addSym(entry) {
+  if (STATE.watchlist.find(w=>w.sym===entry.sym)) {
+    toast(`${entry.sym} already in watchlist`, 'info-t'); return;
+  }
+  STATE.watchlist.push(entry);
+  save();
+  refresh(true);
+  loadHistories();
+}
+
+function removeSym(sym) {
+  STATE.watchlist = STATE.watchlist.filter(w=>w.sym!==sym);
+  delete STATE.prices[sym];
+  delete STATE.history[sym];
+  renderList();
+  save();
+}
+
+// ════════════════════════════════════════════════════════════════
+//  ADD MODAL
+// ════════════════════════════════════════════════════════════════
+function buildSymGrid(filter='') {
+  const all = [...QUICK_SYMBOLS];
+  const shown = filter ? all.filter(s=>s.sym.includes(filter.toUpperCase())||s.name.toUpperCase().includes(filter.toUpperCase())) : all;
+  const grid = document.getElementById('sym-grid');
+  grid.innerHTML = shown.map(s => {
+    const added = STATE.watchlist.some(w=>w.sym===s.sym);
+    return `<button class="sym-chip ${added?'added':''}" data-sym='${JSON.stringify(s)}'>${s.sym.replace('.NS','').replace('.BO','')} <small style="opacity:.6">${s.name}</small></button>`;
+  }).join('');
+
+  grid.querySelectorAll('.sym-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const entry = JSON.parse(btn.dataset.sym);
+      entry.exchange = entry.sym.endsWith('.BO') ? 'BSE' : 'NSE';
+      addSym(entry);
+      btn.classList.add('added');
+    });
+  });
+
+  // Show custom add if no match
+  const customArea = document.getElementById('custom-area');
+  if (filter && !shown.length) {
+    customArea.style.display = 'block';
+    document.getElementById('btn-custom-add').onclick = () => {
+      const sym = filter.toUpperCase();
+      const finalSym = sym.includes('.') ? sym : sym+'.NS';
+      addSym({sym:finalSym, name:sym, type:'stock', exchange:sym.endsWith('.BO')?'BSE':'NSE'});
+      closeModal('modal-add');
+    };
+  } else {
+    customArea.style.display = 'none';
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+//  ALERTS MODAL
+// ════════════════════════════════════════════════════════════════
+function renderAlertSel() {
+  const sel = document.getElementById('al-sym');
+  sel.innerHTML = STATE.watchlist.map(w=>`<option value="${w.sym}">${w.sym.replace('.NS','').replace('.BO','')} — ${w.name}</option>`).join('');
+}
+
+function renderAlerts() {
+  const el = document.getElementById('alert-list');
+  el.innerHTML = STATE.alerts.length ? STATE.alerts.map(a=>`
+    <div class="alert-item">
+      <div class="alert-info">
+        <div class="alert-sym">${a.sym.replace('.NS','').replace('.BO','')}</div>
+        <div class="alert-desc">${a.dir==='either'?'Either direction':a.dir==='up'?'Moves UP':'Moves DOWN'} · ±${a.thresh}% from open</div>
+      </div>
+      <button class="alert-del" data-id="${a.id}">🗑</button>
+    </div>
+  `).join('') : '<div style="color:var(--muted);font-size:12px;text-align:center;padding:16px">No alerts set.</div>';
+
+  el.querySelectorAll('.alert-del').forEach(btn => {
+    btn.addEventListener('click', () => {
+      STATE.alerts = STATE.alerts.filter(a=>a.id!=btn.dataset.id);
+      renderAlerts();
+      updateAlertBadge();
+      save();
+    });
+  });
+}
+
+function updateAlertBadge() {
+  const n = STATE.alerts.length;
+  document.getElementById('alert-badge').style.display = n ? 'block' : 'none';
+  const fab = document.getElementById('fab-badge');
+  if (fab) { fab.style.display = n ? 'block' : 'none'; fab.textContent = n; }
+}
+
+// ════════════════════════════════════════════════════════════════
+//  SETTINGS
+// ════════════════════════════════════════════════════════════════
+function applySettings() {
+  // Toggles
+  document.querySelectorAll('.toggle').forEach(t => {
+    const key = t.dataset.key;
+    if (key) { t.className = 'toggle'+(STATE.settings[key]?' on':''); }
+  });
+  // Seg refresh
+  document.querySelectorAll('#seg-refresh .seg-btn').forEach(b => {
+    b.className = 'seg-btn'+(+b.dataset.val===STATE.settings.refresh?' on':'');
+  });
+  // Seg exchange
+  document.querySelectorAll('#seg-exchange .seg-btn').forEach(b => {
+    b.className = 'seg-btn'+(b.dataset.val===STATE.settings.exchange?' on':'');
+  });
+  // Sort select
+  document.getElementById('sort-sel').value = STATE.sort;
+}
+
+// ════════════════════════════════════════════════════════════════
+//  MODAL HELPERS
+// ════════════════════════════════════════════════════════════════
+function openModal(id) {
+  document.getElementById(id).classList.add('open');
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+function closeModals() {
+  document.querySelectorAll('.overlay').forEach(el=>el.classList.remove('open'));
+}
+
+// ════════════════════════════════════════════════════════════════
+//  WIRE UP UI
+// ════════════════════════════════════════════════════════════════
+function wireUI() {
+  // Tabs
+  document.querySelectorAll('.tab').forEach(t => {
+    t.addEventListener('click', () => {
+      STATE.tab = t.dataset.tab;
+      document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
+      t.classList.add('on');
+      renderList(); save();
+    });
+    if (t.dataset.tab === STATE.tab) t.classList.add('on');
+    else t.classList.remove('on');
+  });
+
+  // Sort
+  document.getElementById('sort-sel').addEventListener('change', e => {
+    STATE.sort = e.target.value; renderList(); save();
+  });
+
+  // Refresh btn
+  document.getElementById('btn-refresh').addEventListener('click', () => refresh(true));
+
+  // FAB add
+  document.getElementById('fab').addEventListener('click', () => {
+    buildSymGrid(); openModal('modal-add');
+  });
+  document.getElementById('close-add').addEventListener('click', () => closeModal('modal-add'));
+  document.getElementById('sym-search').addEventListener('input', e => buildSymGrid(e.target.value));
+
+  // Alerts
+  document.getElementById('btn-alerts').addEventListener('click', () => {
+    renderAlertSel(); renderAlerts(); openModal('modal-alerts');
+  });
+  document.getElementById('fab-alert').addEventListener('click', () => {
+    renderAlertSel(); renderAlerts(); openModal('modal-alerts');
+  });
+  document.getElementById('close-alerts').addEventListener('click', () => closeModal('modal-alerts'));
+  document.getElementById('btn-add-alert').addEventListener('click', () => {
+    const sym   = document.getElementById('al-sym').value;
+    const dir   = document.getElementById('al-dir').value;
+    const thresh= parseFloat(document.getElementById('al-thresh').value);
+    if (!sym || isNaN(thresh) || thresh <= 0) { toast('Invalid alert settings','alert-t'); return; }
+    STATE.alerts.push({id:Date.now(), sym, dir, thresh, enabled:true});
+    renderAlerts(); updateAlertBadge(); save();
+    toast(`Alert set for ${sym.replace('.NS','').replace('.BO','')}`, 'info-t');
+  });
+
+  // Settings
+  document.getElementById('btn-settings').addEventListener('click', () => {
+    applySettings(); openModal('modal-settings');
+  });
+  document.getElementById('close-settings').addEventListener('click', () => closeModal('modal-settings'));
+
+  document.querySelectorAll('.toggle').forEach(t => {
+    t.addEventListener('click', async () => {
+      const key = t.dataset.key;
+      if (key === 'push' && !STATE.settings.push) {
+        if ('Notification' in window) {
+          const perm = await Notification.requestPermission();
+          if (perm !== 'granted') { toast('Notification permission denied','alert-t'); return; }
+        }
+      }
+      STATE.settings[key] = !STATE.settings[key];
+      applySettings(); save();
+    });
+  });
+
+  document.querySelectorAll('#seg-refresh .seg-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      STATE.settings.refresh = +b.dataset.val;
+      applySettings(); startAutoRefresh(); save();
+    });
+  });
+
+  document.querySelectorAll('#seg-exchange .seg-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      STATE.settings.exchange = b.dataset.val;
+      applySettings(); save();
+    });
+  });
+
+  document.getElementById('btn-clear-all').addEventListener('click', () => {
+    if (!confirm('Clear entire watchlist?')) return;
+    STATE.watchlist = []; STATE.prices = {}; STATE.history = {};
+    closeModal('modal-settings'); renderList(); save();
+  });
+
+  // Close on overlay click
+  document.querySelectorAll('.overlay').forEach(ov => {
+    ov.addEventListener('click', e => { if (e.target===ov) closeModals(); });
+  });
+}
+
+// ════════════════════════════════════════════════════════════════
+//  SERVICE WORKER & PWA INSTALL
+// ════════════════════════════════════════════════════════════════
+function registerSW() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').then(reg => {
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing;
+        nw.addEventListener('statechange', () => {
+          if (nw.state==='installed' && navigator.serviceWorker.controller) {
+            document.getElementById('update-bar').style.display = 'flex';
+          }
+        });
+      });
+    }).catch(()=>{});
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════════════
+async function init() {
+  load();
+  wireUI();
+  applySettings();
+  updateAlertBadge();
+  renderList();
+  registerSW();
+
+  await refresh(true);
+  loadHistories();
+  startAutoRefresh();
+
+  // IST clock tick
+  setInterval(updateMarketStatus, 30000);
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
